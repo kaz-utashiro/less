@@ -285,6 +285,8 @@
                   Disable the terminal's visual bell.
                 --past-eof
                   Scrolling commands continue past end of file.
+                --snap-line=[_N]
+                  Snap search results to _N-line boundaries (0 or negative: height+N).
                 --proc-backspace
                   Process backspaces for bold/underline.
                 --PROC-BACKSPACE
