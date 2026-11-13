@@ -2551,7 +2551,9 @@ public void commands(void)
 			/*
 			 * Shift view left.
 			 */
-			if (number > 0)
+			if (number > 0 && align_shift_width() > 0)
+				number *= align_shift_width();
+			else if (number > 0)
 			{
 				if (number > MAX_HSHIFT)
 					number = MAX_HSHIFT;
@@ -2561,7 +2563,7 @@ public void commands(void)
 			if (number > hshift)
 				number = hshift;
 			pos_rehead(FALSE);
-			hshift -= (int) number;
+			hshift = align_shift_up(hshift - (int) number);
 			screen_trashed();
 			cmd_exec();
 			break;
@@ -2571,7 +2573,9 @@ public void commands(void)
 			/*
 			 * Shift view right.
 			 */
-			if (number > 0)
+			if (number > 0 && align_shift_width() > 0)
+				number *= align_shift_width();
+			else if (number > 0)
 			{
 				if (number > MAX_HSHIFT)
 					number = MAX_HSHIFT;
@@ -2582,11 +2586,12 @@ public void commands(void)
 			if (action == A_RSHIFT_LIMIT)
 			{
 				/* Don't shift past the end of the longest line. */
-				int room = longest_line_width() - hshift - sc_width;
-				if (number > room)
-					number = (room < 0) ? 0 : room;
+				int limit = align_shift_up(longest_line_width() - sc_width);
+				if (hshift + (int) number > limit)
+					number = (limit < hshift) ? 0 : limit - hshift;
 			}
 			shift_right(number);
+			hshift = align_shift_down(hshift);
 			screen_trashed();
 			cmd_exec();
 			break;
