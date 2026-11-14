@@ -2578,13 +2578,16 @@ public void commands(void)
 			} else
 				number = (shift_count > 0) ? shift_count : sc_width / 2;
 			pos_rehead(FALSE);
-			if (action == A_RSHIFT_LIMIT && counted)
+			if (action == A_RSHIFT_LIMIT && align_shift_width() > 0)
 			{
 				/*
-				 * A count of panes may go on until the last
-				 * pane is at the left edge, as the screens of
-				 * panes are laid out without the shift.  If the
-				 * last pane is on the screen already, stay.
+				 * Go on until the last pane is at the left
+				 * edge, so that the panes on the screen get
+				 * fewer to the end, and a count of panes moves
+				 * by the screens as they are laid out without
+				 * the shift.  If the shift would go past the
+				 * last pane, and it is on the screen already,
+				 * stay.
 				 */
 				int limit = align_shift_down(longest_line_width() - 1);
 				if (hshift + (int) number > limit)
@@ -2592,9 +2595,9 @@ public void commands(void)
 			} else if (action == A_RSHIFT_LIMIT)
 			{
 				/* Don't shift past the end of the longest line. */
-				int limit = align_shift_up(longest_line_width() - sc_width);
-				if (hshift + (int) number > limit)
-					number = (limit < hshift) ? 0 : limit - hshift;
+				int room = longest_line_width() - hshift - sc_width;
+				if (number > room)
+					number = (room < 0) ? 0 : room;
 			}
 			shift_right(number);
 			hshift = align_shift_down(hshift);
