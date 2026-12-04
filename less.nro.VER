@@ -1745,6 +1745,12 @@ once since it keeps the bottom line for its prompt.
 Alternatively, if the value begins with a slash,
 the rest is a \fIpattern\fP, and a new record begins at each
 line that matches it, so the records may vary in length.
+For example, with this command, a search for a name in a file of
+contacts shows the card of that person from its first line:
+.IP
+.EX
+	less \-\-align\-record=/^BEGIN:VCARD contacts.vcf
+.EE
 .IP "\fB\-\-autosave=\fP\fIactions\fP
 Normally, the history file is saved only when
 .B less
