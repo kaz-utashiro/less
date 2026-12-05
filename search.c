@@ -2093,10 +2093,13 @@ public int search(int search_type, constant char *pattern, int n)
 	if (pattern == NULL || *pattern == '\0')
 	{
 		/*
-		 * A null pattern means use the previously compiled pattern.
+		 * A null pattern means repeat the previous search, or, if
+		 * there is none, search for the pattern from the history
+		 * as a new one.
 		 */
-		search_type |= SRCH_AFTER_TARGET;
-		if (!prev_pattern(&search_info))
+		if (prev_pattern(&search_info))
+			search_type |= SRCH_AFTER_TARGET;
+		else
 		{
 			int r = hist_pattern(search_type);
 			if (r == 0)
