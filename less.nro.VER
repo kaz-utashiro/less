@@ -1731,22 +1731,24 @@ If the number is specified as a fraction, the actual number of
 scroll positions is recalculated if the terminal window is resized.
 The default is half of the screen width.
 .IP "\fB\-\-align\-record=\fP\fIn\fP or \fB\-\-align\-record=/\fP\fIpattern\fP"
-When a search moves to a matching line, show the whole record
-containing that line from the top of the screen, rather than the
-matching line itself.
-With a numeric \fIn\fP, each record is \fIn\fP lines long;
+Divide the file into records, and when a search moves to a matching
+line, show the record containing it from the top of the screen.
+The
+.B n
+and
+.B N
+commands then go to the next or previous record containing a match,
+skipping the other matches in the record at the top of the screen.
+.IP
+With a number \fIn\fP, each record is \fIn\fP lines long;
 zero means the height of the screen, and a negative value means
-that many lines fewer.
-For example,
-\fB\-\-align\-record=\-1\fP lets you page through records that are
-one line shorter than the screen, the height \fBless\fP shows at
-once since it keeps the bottom line for its prompt.
-.sp
-Alternatively, if the value begins with a slash,
-the rest is a \fIpattern\fP, and a new record begins at each
-line that matches it, so the records may vary in length.
-For example, with this command, a search for a name in a file of
-contacts shows the card of that person from its first line:
+that many lines fewer, such as \-1 for the lines shown above the
+prompt.
+.IP
+If the value begins with a slash, a record begins at each line
+matching the \fIpattern\fP, so the records may vary in length.
+For example, with this command, a search for a name shows the card
+of that person from its first line:
 .IP
 .EX
 	less \-\-align\-record=/^BEGIN:VCARD contacts.vcf
