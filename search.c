@@ -2398,12 +2398,6 @@ public int search(int search_type, constant char *pattern, int n)
 				error(LM(No_previous_regular_expression), NULL_PARG);
 			if (r <= 0)
 				return (-1);
-			/*
-			 * The pattern is from the history, so this is the
-			 * first search: don't skip the current record.
-			 */
-			if (align_record_set())
-				search_type &= ~SRCH_AFTER_TARGET;
 		}
 		if ((search_type & SRCH_NO_REGEX) != 
 		      (search_info.search_type & SRCH_NO_REGEX))
@@ -2412,11 +2406,6 @@ public int search(int search_type, constant char *pattern, int n)
 			return -1;
 		}
 #if HILITE_SEARCH
-		/*
-		 * Likewise if the highlights were turned off by ESC-u.
-		 */
-		if (align_record_set() && hide_hilite)
-			search_type &= ~SRCH_AFTER_TARGET;
 		if (hilite_search == OPT_ON || status_col)
 		{
 			/*
