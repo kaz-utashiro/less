@@ -2506,6 +2506,16 @@ public int search(int search_type, constant char *pattern, int n)
 	 */
 	if (ABORT_SIGS())
 		return (-1);
+	/*
+	 * A repeated forward search of --align-record starts at the next
+	 * record.  If there is none, it starts on the screen as usual, and
+	 * a match found there is in the record at the top of the screen:
+	 * no record after it contains a match.
+	 */
+	if (n == 0 && align_record_set() && lastlinepos == NULL_POSITION &&
+	    (search_type & (SRCH_FORW|SRCH_AFTER_TARGET|SRCH_NO_MOVE)) == (SRCH_FORW|SRCH_AFTER_TARGET) &&
+	    align_record_boundary(pos) <= position(TOP))
+		n = 1;
 	if (n != 0)
 	{
 		/*
