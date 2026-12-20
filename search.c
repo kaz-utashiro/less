@@ -2417,7 +2417,14 @@ public int search(int search_type, constant char *pattern, int n)
 		else if (pos != opos)
 		{
 			pos = align_record_boundary(pos);
-			jump_loc(pos, jump_sline);
+			/*
+			 * The record may be where it is shown already, as
+			 * when the match is in the record at the top of the
+			 * screen: then there is nothing to move, and jump_loc()
+			 * would ring the bell for the screen which does not move.
+			 */
+			if (pos != position(sindex_from_sline(jump_sline)))
+				jump_loc(pos, jump_sline);
 		}
 	}
 
