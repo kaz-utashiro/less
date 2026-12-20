@@ -1735,7 +1735,7 @@ static int search_range(POSITION pos, POSITION endpos, int search_type, int matc
 	int cvt_ops;
 	size_t cvt_len;
 	int *chpos;
-	POSITION linepos, oldpos;
+	POSITION linepos, oldpos, prevpos;
 	int skip_bytes = 0;
 	size_t swidth = (size_t) (sc_width - line_pfx_width()); /*{{type-issue}}*/
 	size_t sheight = (size_t) (sc_height - sindex_from_sline(jump_sline));
@@ -1779,6 +1779,7 @@ static int search_range(POSITION pos, POSITION endpos, int search_type, int matc
 		if (maxlines > 0)
 			maxlines--;
 
+		prevpos = pos;
 		if (search_type & SRCH_FORW)
 		{
 			/*
@@ -1801,6 +1802,23 @@ static int search_range(POSITION pos, POSITION endpos, int search_type, int matc
 				linenum--;
 		}
 
+#ifdef S_WINCH
+		if (pos == NULL_POSITION && (sigs & S_WINCH) && !ABORT_SIGS())
+		{
+			/*
+			 * A window change, not the end of the file,
+			 * stopped reading the line (as from a pipe still
+			 * waiting for data): take it, and read the line again.
+			 */
+			psignals();
+			pos = prevpos;
+			if (linenum != 0)
+				linenum += (search_type & SRCH_FORW) ? -1 : 1;
+			if (maxlines >= 0)
+				maxlines++;
+			continue;
+		}
+#endif
 		if (pos == NULL_POSITION)
 		{
 			/*
