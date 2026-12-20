@@ -80,6 +80,8 @@ extern POSITION header_start_pos;
 extern char *init_header;
 extern char *first_cmd_at_prompt;
 extern char *autosave;
+extern int align_record;
+extern char *align_record_pattern;
 #if LOGFILE
 extern char *namelogfile;
 extern lbool force_logfile;
@@ -559,6 +561,56 @@ public void opt_autosave(int type, constant char *s)
 	case QUERY:
 		parg.p_string = (autosave != NULL) ? autosave : "-";
 		error(LM(Autosave_actions_X), &parg);
+		break;
+	}
+}
+
+/*
+ * Handler for --align-record option.
+ * 0: screen height
+ * Positive N: N lines
+ * Negative N: screen height + N
+ * /pattern: align to lines matching pattern
+ */
+public void opt_align_record(int type, constant char *s)
+{
+	PARG parg;
+	int n;
+
+	switch (type)
+	{
+	case INIT:
+	case TOGGLE:
+		if (s == NULL || *s == '\0')
+		{
+			align_record = INT_MIN;  /* screen height */
+			align_record_pattern = NULL;
+		}
+		else if (*s == '/')
+		{
+			/* Pattern: skip the leading '/' */
+			align_record_pattern = save(s + 1);
+			align_record = 0;
+		}
+		else
+		{
+			/* Line count (including +N, -N); 0 means screen height */
+			n = atoi(s);
+			align_record = (n == 0) ? INT_MIN : n;
+			align_record_pattern = NULL;
+		}
+		break;
+	case QUERY:
+		if (align_record_pattern != NULL)
+		{
+			parg.p_string = align_record_pattern;
+			error(LM(Align_record_pattern_X), &parg);
+		}
+		else
+		{
+			parg.p_int = (align_record == INT_MIN) ? 0 : align_record;
+			error(LM(Align_record_X), &parg);
+		}
 		break;
 	}
 }
