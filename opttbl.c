@@ -95,6 +95,8 @@ public long match_shift_fraction = NUM_FRAC_DENOM/2; /* 1/2 of screen width */
 public char intr_char = CONTROL('X'); /* Char to interrupt reads */
 public char *first_cmd_at_prompt = NULL; /* Command to exec before first prompt */
 public char *autosave;          /* Actions which do autosave of history file */
+public int align_record = 0;         /* Align search results to N-line boundaries (0=not set, INT_MIN=screen height) */
+public char *align_record_pattern = NULL; /* Pattern for record boundary */
 #if HILITE_SEARCH
 public int hilite_search;       /* Highlight matched search patterns? */
 #endif
@@ -203,6 +205,7 @@ static struct optname autosave_optname = { "autosave", NULL };
 static struct optname hilite_target_optname = { "hilite-target", NULL };
 static struct optname end_prompt_optname = { "end-prompt", NULL };
 static struct optname no_underline_header_optname = { "no-underline-header", NULL };
+static struct optname align_record_optname = { "align-record", NULL };
 #if LESSTEST
 static struct optname ttyin_name_optname = { "tty",              NULL };
 #endif /*LESSTEST*/
@@ -902,6 +905,11 @@ static struct loption option[] =
 			LM_Dont_underline_header_line,
 			LM_NULL
 		},
+		{ NULL, NULL, NULL }
+	},
+	{ OLETTER_NONE, &align_record_optname,
+		O_STRING, 0, NULL, opt_align_record,
+		{ LM_Align_record, LM_NULL, LM_NULL },
 		{ NULL, NULL, NULL }
 	},
 #if LESSTEST

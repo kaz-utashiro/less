@@ -36,6 +36,10 @@ extern POSITION start_attnpos;
 extern POSITION end_attnpos;
 extern int sc_width;
 extern int sc_height;
+extern int align_record;
+extern char *align_record_pattern;
+#define align_record_set() (align_record != 0 || align_record_pattern != NULL)
+#define get_align_record() ((align_record == INT_MIN) ? sc_height : (align_record <= 0) ? sc_height + align_record : align_record)
 extern int hshift;
 extern int match_shift;
 extern int nosearch_header_lines;
@@ -147,6 +151,9 @@ struct pattern_info {
 static struct pattern_info search_info;
 public int is_caseless;
 
+/* Align record pattern matching */
+static struct pattern_info align_record_pattern_info;
+
 /*
  * Are there any uppercase letters in this string?
  */
@@ -238,6 +245,128 @@ static void init_pattern(struct pattern_info *info)
 public void init_search(void)
 {
 	init_pattern(&search_info);
+}
+
+/*
+ * Compile the record pattern (called once when needed).
+ */
+static int compile_align_record_pattern(void)
+{
+	if (align_record_pattern == NULL)
+		return 0;
+	if (!is_null_pattern(align_record_pattern_info.compiled))
+		return 1;
+
+	init_pattern(&align_record_pattern_info);
+	align_record_pattern_info.text = save(align_record_pattern);
+	if (compile_pattern(align_record_pattern, 0, 1, &align_record_pattern_info.compiled) < 0)
+		return 0;
+
+	return 1;
+}
+
+/*
+ * Check if a line matches the record pattern.
+ */
+static int line_matches_align_record_pattern(constant char *line, size_t line_len)
+{
+	constant char *sp, *ep;
+
+	if (is_null_pattern(align_record_pattern_info.compiled) && !compile_align_record_pattern())
+		return 0;
+
+	return match_pattern(info_compiled(&align_record_pattern_info), align_record_pattern_info.text,
+	                     line, line_len, 0, &sp, &ep, 1, 0, align_record_pattern_info.search_type);
+}
+
+/*
+ * Search backward for a line matching the record pattern.
+ * If check_curr is true, check the line at pos first.
+ * Returns the position of the matching line, or NULL_POSITION if not found.
+ */
+static POSITION search_align_record_boundary_backward(POSITION pos, int check_curr)
+{
+	constant char *line;
+	size_t line_len;
+	POSITION curr = pos;
+
+	if (check_curr && forw_raw_line(curr, &line, &line_len) != NULL_POSITION)
+	{
+		if (line_matches_align_record_pattern(line, line_len))
+			return curr;
+	}
+
+	while ((curr = back_raw_line(curr, NULL, NULL)) != NULL_POSITION)
+	{
+		if (forw_raw_line(curr, &line, &line_len) != NULL_POSITION &&
+		    line_matches_align_record_pattern(line, line_len))
+			return curr;
+	}
+
+	return NULL_POSITION;
+}
+
+/*
+ * Search forward for a line matching the record pattern.
+ * Skips the line at pos.
+ */
+static POSITION search_align_record_boundary_forward(POSITION pos)
+{
+	constant char *line;
+	size_t line_len;
+	POSITION curr, next;
+
+	for (curr = forw_raw_line(pos, &line, &line_len); curr != NULL_POSITION; curr = next)
+	{
+		next = forw_raw_line(curr, &line, &line_len);
+		if (next == NULL_POSITION)
+			break;
+		if (line_matches_align_record_pattern(line, line_len))
+			return curr;
+	}
+
+	return NULL_POSITION;
+}
+
+/*
+ * Find the record boundary for a given position.
+ * Searches backward from pos; returns beginning of file if no match found.
+ */
+static POSITION find_align_record_boundary(POSITION pos)
+{
+	POSITION boundary = search_align_record_boundary_backward(pos, 1);
+	return (boundary != NULL_POSITION) ? boundary : (POSITION) 0;
+}
+
+/*
+ * Snap a position to the record boundary that contains it.
+ * Returns pos unchanged if --align-record is not enabled, or if the
+ * boundary cannot be determined.
+ */
+public POSITION align_record_boundary(POSITION pos)
+{
+	if (!align_record_set())
+		return pos;
+	if (align_record_pattern != NULL)
+	{
+		/* Pattern-based alignment */
+		POSITION bpos = find_align_record_boundary(pos);
+		if (bpos != NULL_POSITION)
+			return bpos;
+	}
+	else
+	{
+		/* Line-count based alignment */
+		int align = get_align_record();
+		if (align > 0)
+		{
+			LINENUM boundary = ((find_linenum(pos) - 1) / align) * align + 1;
+			POSITION bpos = find_pos(boundary);
+			if (bpos != NULL_POSITION)
+				return bpos;
+		}
+	}
+	return pos;
 }
 
 /*
@@ -1225,6 +1354,41 @@ public POSITION search_pos(int search_type)
 		pos = position(sindex);
 		if (add_one)
 			pos = forw_raw_line(pos, NULL, NULL);
+
+		/*
+		 * If align_record is set and this is a repeat search,
+		 * start from the next/prev record boundary instead.
+		 */
+		if (align_record_set() && (search_type & SRCH_AFTER_TARGET) && (search_type & SRCH_FORW))
+		{
+			/*
+			 * For forward repeat search with align_record,
+			 * start from the next record boundary.
+			 * For backward search, start from screen_top;
+			 * the display position will be aligned in search().
+			 */
+			POSITION screen_top = position(0);
+			POSITION boundary = NULL_POSITION;
+
+			if (align_record_pattern != NULL)
+			{
+				/* Pattern-based alignment */
+				boundary = search_align_record_boundary_forward(screen_top);
+			}
+			else
+			{
+				/* Line-count based alignment */
+				int align = get_align_record();
+				if (align > 0)
+				{
+					LINENUM top_linenum = find_linenum(screen_top);
+					LINENUM bline = ((top_linenum - 1) / align + 1) * align + 1;
+					boundary = find_pos(bline);
+				}
+			}
+			if (boundary != NULL_POSITION)
+				pos = boundary;
+		}
 	}
 
 	/*
@@ -2358,6 +2522,16 @@ public int search(int search_type, constant char *pattern, int n)
 	 */
 	if (ABORT_SIGS())
 		return (-1);
+	/*
+	 * A repeated forward search of --align-record starts at the next
+	 * record.  If there is none, it starts on the screen as usual, and
+	 * a match found there is in the record at the top of the screen:
+	 * no record after it contains a match.
+	 */
+	if (n == 0 && align_record_set() && lastlinepos == NULL_POSITION &&
+	    (search_type & (SRCH_FORW|SRCH_AFTER_TARGET|SRCH_NO_MOVE)) == (SRCH_FORW|SRCH_AFTER_TARGET) &&
+	    align_record_boundary(pos) <= position(TOP))
+		n = 1;
 	if (n != 0)
 	{
 		/*
@@ -2383,7 +2557,17 @@ public int search(int search_type, constant char *pattern, int n)
 		if (lastlinepos != NULL_POSITION)
 			jump_loc(lastlinepos, BOTTOM);
 		else if (pos != opos)
-			jump_loc(pos, jump_sline);
+		{
+			pos = align_record_boundary(pos);
+			/*
+			 * The record may be where it is shown already, as
+			 * when the match is in the record at the top of the
+			 * screen: then there is nothing to move, and jump_loc()
+			 * would ring the bell for the screen which does not move.
+			 */
+			if (pos != position(sindex_from_sline(jump_sline)))
+				jump_loc(pos, jump_sline);
+		}
 	}
 
 #if HILITE_SEARCH
